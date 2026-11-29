@@ -331,10 +331,18 @@ def performance_metrics(
     if log_growth > max_log or annualized_log_growth > max_log:
         raise ValueError("Annualized return calculation exceeds the numeric range.")
     annualized_return = float(np.expm1(annualized_log_growth))
-    annualized_volatility = float(clean.std(ddof=1) * np.sqrt(periods_per_year))
-    monthly_rf = (1 + annual_risk_free_rate) ** (1 / periods_per_year) - 1
-    excess = clean - monthly_rf
-    sharpe = float((excess.mean() / clean.std(ddof=1)) * np.sqrt(periods_per_year)) if clean.std(ddof=1) else 0.0
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        periodic_volatility = float(clean.std(ddof=1))
+        annualized_volatility = float(periodic_volatility * np.sqrt(periods_per_year))
+        monthly_rf = (1 + annual_risk_free_rate) ** (1 / periods_per_year) - 1
+        excess = clean - monthly_rf
+        sharpe = (
+            float((excess.mean() / periodic_volatility) * np.sqrt(periods_per_year))
+            if periodic_volatility
+            else 0.0
+        )
+    if not np.isfinite([periodic_volatility, annualized_volatility, sharpe]).all():
+        raise ValueError("Performance metric calculation exceeds the numeric range.")
     tail_risk = historical_tail_risk(clean, confidence_level=0.95)
     downside_risk = downside_risk_metrics(clean, annual_target_return=annual_target_return)
     return {

@@ -373,6 +373,13 @@ def test_metrics_reject_growth_that_cannot_be_represented_as_float():
         performance_metrics(pd.Series([1e308, 1e308]))
 
 
+def test_metrics_reject_non_finite_volatility_from_extreme_valid_returns():
+    returns = pd.Series([1e308, *([-0.9] * 12)])
+
+    with pytest.raises(ValueError, match="Performance metric calculation exceeds"):
+        performance_metrics(returns)
+
+
 def test_allocation_summary_passes_annual_target_to_sortino_metrics():
     from src.portfolio import allocation_summary
 
