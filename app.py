@@ -68,7 +68,8 @@ st.caption(
     "Empirical loss estimates from the synthetic monthly sample. VaR is the "
     "5th-percentile loss threshold; CVaR is the average loss in observations "
     "at or below that threshold. With only 60 observations, these tail estimates "
-    "are highly sample-sensitive and are not forecasts or risk limits."
+    f"use {metrics['Historical tail observations (95%)']} of {len(port_returns)} sample months "
+    "and are not forecasts or risk limits."
 )
 tail_cols = st.columns(2)
 tail_cols[0].metric(

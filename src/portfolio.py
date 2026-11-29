@@ -229,7 +229,7 @@ def rolling_risk_metrics(returns: pd.Series, window: int = 12) -> pd.DataFrame:
 def historical_tail_risk(
     returns: pd.Series,
     confidence_level: float = 0.95,
-) -> dict[str, float]:
+) -> dict[str, float | int]:
     """Estimate empirical historical VaR and CVaR as positive loss fractions.
 
     VaR is the loss threshold at the selected confidence level. CVaR is the
@@ -257,6 +257,8 @@ def historical_tail_risk(
     return {
         "Value at Risk": max(0.0, -return_threshold),
         "Conditional Value at Risk": max(0.0, -tail_mean),
+        "Tail observations": int(len(tail_returns)),
+        "Sample observations": int(len(values)),
     }
 
 
@@ -343,6 +345,7 @@ def performance_metrics(
         "Cumulative return": float(np.expm1(log_growth)),
         "Historical VaR (95%)": tail_risk["Value at Risk"],
         "Historical CVaR (95%)": tail_risk["Conditional Value at Risk"],
+        "Historical tail observations (95%)": tail_risk["Tail observations"],
         "Annualized downside deviation": downside_risk["Annualized downside deviation"],
         "Sortino ratio": downside_risk["Sortino ratio"],
     }

@@ -256,6 +256,8 @@ def test_historical_tail_risk_returns_positive_var_and_cvar_estimates():
 
     assert result["Value at Risk"] == pytest.approx(0.12)
     assert result["Conditional Value at Risk"] == pytest.approx(0.25)
+    assert result["Tail observations"] == 2
+    assert result["Sample observations"] == 10
 
 
 def test_historical_tail_risk_is_zero_when_sample_tail_has_no_losses():
@@ -287,6 +289,7 @@ def test_metrics_include_95_percent_historical_tail_risk():
 
     assert metrics["Historical VaR (95%)"] >= 0
     assert metrics["Historical CVaR (95%)"] >= metrics["Historical VaR (95%)"]
+    assert metrics["Historical tail observations (95%)"] == 1
 
 
 def test_stress_shock_weighted_sum():
