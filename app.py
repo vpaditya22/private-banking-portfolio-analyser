@@ -61,7 +61,7 @@ for col, (label, value, fmt) in zip(cols, [
     ("Maximum drawdown", metrics["Maximum drawdown"], "{:.2%}"),
     ("Sharpe-style ratio", metrics["Sharpe-style ratio"], "{:.2f}"),
 ]):
-    col.metric(label, fmt.format(value))
+    col.metric(label, fmt.format(value) if np.isfinite(value) else "N/A")
 
 st.subheader("Historical downside risk (95%)")
 st.caption(

@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -378,6 +379,16 @@ def test_metrics_reject_non_finite_volatility_from_extreme_valid_returns():
 
     with pytest.raises(ValueError, match="Performance metric calculation exceeds"):
         performance_metrics(returns)
+
+
+def test_sharpe_ratio_is_undefined_when_returns_have_zero_volatility():
+    metrics = performance_metrics(
+        pd.Series([0.02, 0.02, 0.02, 0.02]),
+        annual_risk_free_rate=0.01,
+    )
+
+    assert metrics["Annualized volatility"] == 0.0
+    assert np.isnan(metrics["Sharpe-style ratio"])
 
 
 def test_allocation_summary_passes_annual_target_to_sortino_metrics():

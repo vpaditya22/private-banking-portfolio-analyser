@@ -338,10 +338,12 @@ def performance_metrics(
         excess = clean - monthly_rf
         sharpe = (
             float((excess.mean() / periodic_volatility) * np.sqrt(periods_per_year))
-            if periodic_volatility
-            else 0.0
+            if periodic_volatility > 0
+            else float("nan")
         )
-    if not np.isfinite([periodic_volatility, annualized_volatility, sharpe]).all():
+    if not np.isfinite([periodic_volatility, annualized_volatility]).all() or (
+        not np.isnan(sharpe) and not np.isfinite(sharpe)
+    ):
         raise ValueError("Performance metric calculation exceeds the numeric range.")
     tail_risk = historical_tail_risk(clean, confidence_level=0.95)
     downside_risk = downside_risk_metrics(clean, annual_target_return=annual_target_return)
