@@ -8,6 +8,7 @@ from src.portfolio import (
     asset_return_correlation_matrix,
     apply_one_period_shock,
     max_drawdown,
+    max_drawdown_duration,
     historical_tail_risk,
     performance_metrics,
     portfolio_returns,
@@ -184,6 +185,20 @@ def test_portfolio_calculations_require_dataframe_asset_returns(calculate):
 def test_max_drawdown_negative_after_loss():
     returns = pd.Series([0.10, -0.20, 0.05])
     assert max_drawdown(returns) < 0
+
+
+def test_max_drawdown_duration_counts_periods_until_recovery():
+    assert max_drawdown_duration(pd.Series([0.10, -0.20, 0.05, 0.10])) == 3
+    assert max_drawdown_duration(pd.Series([-0.10, 0.20])) == 1
+
+
+def test_max_drawdown_duration_treats_near_exact_recovery_as_recovered():
+    assert max_drawdown_duration(pd.Series([-0.10, 1 / 9])) == 1
+
+
+def test_max_drawdown_duration_rejects_empty_returns():
+    with pytest.raises(ValueError, match="At least one return observation"):
+        max_drawdown_duration(pd.Series(dtype=float))
 
 
 @pytest.mark.parametrize("returns", [[0.01, 0.02], pd.Series(["not-a-return"])])

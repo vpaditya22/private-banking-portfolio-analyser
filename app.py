@@ -63,6 +63,12 @@ for col, (label, value, fmt) in zip(cols, [
 ]):
     col.metric(label, fmt.format(value) if np.isfinite(value) else "N/A")
 
+st.metric(
+    "Longest time below a prior peak",
+    f'{metrics["Maximum drawdown duration (periods)"]} months',
+    help="Longest consecutive run of monthly observations before recovering the previous wealth high.",
+)
+
 st.subheader("Historical downside risk (95%)")
 st.caption(
     "Empirical loss estimates from the synthetic monthly sample. VaR is the "
@@ -321,6 +327,7 @@ with st.expander("Methodology and limitations"):
     - Monthly asset-class returns are synthetic and seeded for reproducibility.
     - Annualized return compounds the generated monthly returns; volatility uses monthly standard deviation × √12.
     - Maximum drawdown measures the largest peak-to-trough decline in the illustrative wealth index.
+    - Maximum drawdown duration counts the longest consecutive run of monthly observations below a prior wealth high.
     - Historical 95% VaR is the empirical 5th-percentile monthly loss threshold; CVaR is the average loss among observations at or below that threshold. With 60 synthetic observations, both estimates are highly sample-sensitive.
     - Sortino ratio compares arithmetic annualized excess return above the selected minimum acceptable return with annualized downside deviation. If no monthly observations fall below the target, the ratio is undefined and shown as N/A.
     - The Sharpe-style ratio depends on the assumed risk-free rate.

@@ -193,6 +193,25 @@ def max_drawdown(returns: pd.Series) -> float:
     return _max_drawdown_from_values(clean.to_numpy(dtype=float))
 
 
+def max_drawdown_duration(returns: pd.Series) -> int:
+    """Return the longest consecutive run of periods below a prior wealth peak."""
+    clean = _validate_periodic_returns(returns)
+    if clean.empty:
+        raise ValueError("At least one return observation is required.")
+
+    log_wealth = np.concatenate(
+        ([0.0], np.cumsum(np.log1p(clean.to_numpy(dtype=float))))
+    )
+    high_water_marks = np.maximum.accumulate(log_wealth)
+    tolerance = np.finfo(float).eps * np.maximum(1.0, np.abs(high_water_marks)) * 8
+    underwater = log_wealth < high_water_marks - tolerance
+    longest = current = 0
+    for is_underwater in underwater[1:]:
+        current = current + 1 if is_underwater else 0
+        longest = max(longest, current)
+    return longest
+
+
 def rolling_risk_metrics(returns: pd.Series, window: int = 12) -> pd.DataFrame:
     """Calculate trailing annualized volatility and maximum drawdown.
 
@@ -351,6 +370,7 @@ def performance_metrics(
         "Annualized return": float(annualized_return),
         "Annualized volatility": annualized_volatility,
         "Maximum drawdown": max_drawdown(clean),
+        "Maximum drawdown duration (periods)": max_drawdown_duration(clean),
         "Sharpe-style ratio": sharpe,
         "Cumulative return": float(np.expm1(log_growth)),
         "Historical VaR (95%)": tail_risk["Value at Risk"],
