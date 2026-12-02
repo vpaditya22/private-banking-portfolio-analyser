@@ -58,6 +58,25 @@ def validate_weights(weights: dict[str, float], tolerance: float = 1e-6) -> None
         raise ValueError("Portfolio weights must sum to 100%.")
 
 
+def allocation_drift(
+    current_weights: dict[str, float],
+    target_weights: dict[str, float],
+) -> pd.DataFrame:
+    """Compare current and target allocations in percentage-point terms."""
+    validate_weights(current_weights)
+    validate_weights(target_weights)
+    current = pd.Series(current_weights, dtype=float).reindex(ASSET_CLASSES)
+    target = pd.Series(target_weights, dtype=float).reindex(ASSET_CLASSES)
+    return pd.DataFrame(
+        {
+            "Current allocation": current,
+            "Target allocation": target,
+            "Drift": current - target,
+        },
+        index=pd.Index(ASSET_CLASSES, name="Asset class"),
+    )
+
+
 def allocation_concentration_metrics(weights: dict[str, float]) -> dict[str, float | str]:
     """Summarize weight concentration without implying asset-class correlation.
 
