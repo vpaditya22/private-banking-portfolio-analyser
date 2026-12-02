@@ -77,6 +77,37 @@ def allocation_drift(
     )
 
 
+def rebalance_trades(
+    current_weights: dict[str, float],
+    target_weights: dict[str, float],
+    portfolio_value: float,
+) -> pd.DataFrame:
+    """Estimate dollar buys and sells needed to reach target weights."""
+    drift = allocation_drift(current_weights, target_weights)
+    if isinstance(portfolio_value, (bool, np.bool_)):
+        raise ValueError("Portfolio value must be finite and greater than zero.")
+    try:
+        value = float(portfolio_value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Portfolio value must be finite and greater than zero.") from exc
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError("Portfolio value must be finite and greater than zero.")
+
+    current_value = drift["Current allocation"] * value
+    target_value = drift["Target allocation"] * value
+    trade_amount = target_value - current_value
+    actions = np.where(trade_amount > 0, "Buy", np.where(trade_amount < 0, "Sell", "Hold"))
+    return pd.DataFrame(
+        {
+            "Current value": current_value,
+            "Target value": target_value,
+            "Trade amount": trade_amount,
+            "Action": actions,
+        },
+        index=pd.Index(ASSET_CLASSES, name="Asset class"),
+    )
+
+
 def allocation_concentration_metrics(weights: dict[str, float]) -> dict[str, float | str]:
     """Summarize weight concentration without implying asset-class correlation.
 

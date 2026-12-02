@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.portfolio import ASSET_CLASSES, allocation_drift
+from src.portfolio import ASSET_CLASSES, allocation_drift, rebalance_trades
 
 
 CURRENT = {
@@ -30,3 +30,19 @@ def test_allocation_drift_reports_current_minus_target_in_asset_order():
 def test_allocation_drift_validates_both_allocations(bad_weights):
     with pytest.raises(ValueError):
         allocation_drift(CURRENT, bad_weights)
+
+
+def test_rebalance_trades_calculates_dollar_buys_and_sells():
+    result = rebalance_trades(CURRENT, TARGET, portfolio_value=1_000_000)
+
+    assert result.loc["Global equities", "Trade amount"] == pytest.approx(-100_000)
+    assert result.loc["Global equities", "Action"] == "Sell"
+    assert result.loc["High-quality bonds", "Trade amount"] == pytest.approx(100_000)
+    assert result.loc["High-quality bonds", "Action"] == "Buy"
+    assert result["Trade amount"].sum() == pytest.approx(0)
+
+
+@pytest.mark.parametrize("portfolio_value", [0, -1, float("nan"), float("inf"), True])
+def test_rebalance_trades_rejects_invalid_portfolio_value(portfolio_value):
+    with pytest.raises(ValueError, match="Portfolio value"):
+        rebalance_trades(CURRENT, TARGET, portfolio_value)
