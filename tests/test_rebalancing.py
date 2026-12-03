@@ -42,7 +42,20 @@ def test_rebalance_trades_calculates_dollar_buys_and_sells():
     assert result["Trade amount"].sum() == pytest.approx(0)
 
 
+def test_rebalance_trades_holds_allocations_within_drift_band():
+    result = rebalance_trades(CURRENT, TARGET, 1_000_000, drift_threshold=0.11)
+
+    assert (result["Trade amount"] == 0).all()
+    assert (result["Action"] == "Hold").all()
+
+
 @pytest.mark.parametrize("portfolio_value", [0, -1, float("nan"), float("inf"), True])
 def test_rebalance_trades_rejects_invalid_portfolio_value(portfolio_value):
     with pytest.raises(ValueError, match="Portfolio value"):
         rebalance_trades(CURRENT, TARGET, portfolio_value)
+
+
+@pytest.mark.parametrize("threshold", [-0.01, 1.01, float("nan"), True])
+def test_rebalance_trades_rejects_invalid_drift_threshold(threshold):
+    with pytest.raises(ValueError, match="Drift threshold"):
+        rebalance_trades(CURRENT, TARGET, 1_000_000, drift_threshold=threshold)

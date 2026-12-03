@@ -81,8 +81,9 @@ def rebalance_trades(
     current_weights: dict[str, float],
     target_weights: dict[str, float],
     portfolio_value: float,
+    drift_threshold: float = 0.0,
 ) -> pd.DataFrame:
-    """Estimate dollar buys and sells needed to reach target weights."""
+    """Estimate trades while holding asset classes within a drift tolerance."""
     drift = allocation_drift(current_weights, target_weights)
     if isinstance(portfolio_value, (bool, np.bool_)):
         raise ValueError("Portfolio value must be finite and greater than zero.")
@@ -92,10 +93,20 @@ def rebalance_trades(
         raise ValueError("Portfolio value must be finite and greater than zero.") from exc
     if not np.isfinite(value) or value <= 0:
         raise ValueError("Portfolio value must be finite and greater than zero.")
+    if isinstance(drift_threshold, (bool, np.bool_)):
+        raise ValueError("Drift threshold must be finite and between 0 and 1.")
+    try:
+        threshold = float(drift_threshold)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Drift threshold must be finite and between 0 and 1.") from exc
+    if not np.isfinite(threshold) or not 0 <= threshold <= 1:
+        raise ValueError("Drift threshold must be finite and between 0 and 1.")
 
     current_value = drift["Current allocation"] * value
     target_value = drift["Target allocation"] * value
     trade_amount = target_value - current_value
+    within_band = drift["Drift"].abs() <= threshold
+    trade_amount = trade_amount.mask(within_band, 0.0)
     actions = np.where(trade_amount > 0, "Buy", np.where(trade_amount < 0, "Sell", "Hold"))
     return pd.DataFrame(
         {
