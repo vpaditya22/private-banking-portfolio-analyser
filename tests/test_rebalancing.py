@@ -1,7 +1,12 @@
 import pandas as pd
 import pytest
 
-from src.portfolio import ASSET_CLASSES, allocation_drift, rebalance_trades
+from src.portfolio import (
+    ASSET_CLASSES,
+    allocation_drift,
+    estimate_rebalance_cost,
+    rebalance_trades,
+)
 
 
 CURRENT = {
@@ -49,6 +54,14 @@ def test_rebalance_trades_holds_allocations_within_drift_band():
     assert (result["Action"] == "Hold").all()
 
 
+def test_rebalance_trades_rebalances_all_assets_once_any_band_is_breached():
+    result = rebalance_trades(CURRENT, TARGET, 1_000_000, drift_threshold=0.05)
+
+    assert result["Trade amount"].sum() == pytest.approx(0)
+    assert result.loc["Global equities", "Action"] == "Sell"
+    assert result.loc["High-quality bonds", "Action"] == "Buy"
+
+
 @pytest.mark.parametrize("portfolio_value", [0, -1, float("nan"), float("inf"), True])
 def test_rebalance_trades_rejects_invalid_portfolio_value(portfolio_value):
     with pytest.raises(ValueError, match="Portfolio value"):
@@ -59,3 +72,22 @@ def test_rebalance_trades_rejects_invalid_portfolio_value(portfolio_value):
 def test_rebalance_trades_rejects_invalid_drift_threshold(threshold):
     with pytest.raises(ValueError, match="Drift threshold"):
         rebalance_trades(CURRENT, TARGET, 1_000_000, drift_threshold=threshold)
+
+
+def test_estimate_rebalance_cost_uses_absolute_traded_value():
+    trades = rebalance_trades(CURRENT, TARGET, 1_000_000)
+
+    result = estimate_rebalance_cost(trades, cost_basis_points=25)
+
+    assert result["Estimated transaction cost"].to_list() == pytest.approx(
+        [250, 250, 0, 0]
+    )
+    assert trades.columns.tolist() == ["Current value", "Target value", "Trade amount", "Action"]
+
+
+@pytest.mark.parametrize("basis_points", [-1, float("nan"), float("inf"), True])
+def test_estimate_rebalance_cost_rejects_invalid_basis_points(basis_points):
+    trades = rebalance_trades(CURRENT, TARGET, 1_000_000)
+
+    with pytest.raises(ValueError, match="Transaction cost"):
+        estimate_rebalance_cost(trades, basis_points)

@@ -105,8 +105,8 @@ def rebalance_trades(
     current_value = drift["Current allocation"] * value
     target_value = drift["Target allocation"] * value
     trade_amount = target_value - current_value
-    within_band = drift["Drift"].abs() <= threshold
-    trade_amount = trade_amount.mask(within_band, 0.0)
+    if drift["Drift"].abs().max() <= threshold:
+        trade_amount = trade_amount * 0.0
     actions = np.where(trade_amount > 0, "Buy", np.where(trade_amount < 0, "Sell", "Hold"))
     return pd.DataFrame(
         {
@@ -117,6 +117,30 @@ def rebalance_trades(
         },
         index=pd.Index(ASSET_CLASSES, name="Asset class"),
     )
+
+
+def estimate_rebalance_cost(trades: pd.DataFrame, cost_basis_points: float) -> pd.DataFrame:
+    """Add a simple per-asset transaction-cost estimate to a rebalance plan."""
+    if not isinstance(trades, pd.DataFrame) or "Trade amount" not in trades.columns:
+        raise ValueError("Trades must be a DataFrame with a Trade amount column.")
+    if isinstance(cost_basis_points, (bool, np.bool_)):
+        raise ValueError("Transaction cost must be finite and non-negative basis points.")
+    try:
+        basis_points = float(cost_basis_points)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Transaction cost must be finite and non-negative basis points.") from exc
+    if not np.isfinite(basis_points) or basis_points < 0:
+        raise ValueError("Transaction cost must be finite and non-negative basis points.")
+    try:
+        trade_amounts = pd.to_numeric(trades["Trade amount"], errors="raise")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Trade amounts must be finite numeric values.") from exc
+    if not np.isfinite(trade_amounts.to_numpy(dtype=float)).all():
+        raise ValueError("Trade amounts must be finite numeric values.")
+
+    result = trades.copy()
+    result["Estimated transaction cost"] = trade_amounts.abs() * basis_points / 10_000
+    return result
 
 
 def allocation_concentration_metrics(weights: dict[str, float]) -> dict[str, float | str]:
