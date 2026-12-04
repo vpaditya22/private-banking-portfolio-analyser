@@ -488,6 +488,36 @@ def apply_one_period_shock(weights: dict[str, float], shocks: dict[str, float]) 
     return float(sum(float(weights[a]) * numeric_shocks[a] for a in ASSET_CLASSES))
 
 
+def compare_stress_scenarios(
+    weights: dict[str, float],
+    scenarios: dict[str, dict[str, float]],
+    portfolio_value: float | None = None,
+) -> pd.DataFrame:
+    """Compare named one-period stress cases for one portfolio allocation."""
+    if not isinstance(scenarios, dict) or not scenarios:
+        raise ValueError("At least one named stress scenario is required.")
+    if any(not isinstance(name, str) or not name.strip() for name in scenarios):
+        raise ValueError("Stress scenario names must be non-empty strings.")
+    impacts = {
+        name.strip(): apply_one_period_shock(weights, shocks)
+        for name, shocks in scenarios.items()
+    }
+    result = pd.DataFrame.from_dict(impacts, orient="index", columns=["Portfolio impact"])
+    result.index.name = "Stress scenario"
+    if portfolio_value is not None:
+        if isinstance(portfolio_value, (bool, np.bool_)):
+            raise ValueError("Portfolio value must be finite and greater than zero.")
+        try:
+            value = float(portfolio_value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Portfolio value must be finite and greater than zero.") from exc
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError("Portfolio value must be finite and greater than zero.")
+        result["Estimated change"] = result["Portfolio impact"] * value
+        result["Value after shock"] = value + result["Estimated change"]
+    return result
+
+
 def allocation_summary(
     weights: dict[str, float],
     asset_returns: pd.DataFrame,

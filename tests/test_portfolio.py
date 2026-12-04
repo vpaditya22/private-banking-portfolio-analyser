@@ -7,6 +7,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     asset_return_correlation_matrix,
     apply_one_period_shock,
+    compare_stress_scenarios,
     max_drawdown,
     max_drawdown_duration,
     historical_tail_risk,
@@ -312,6 +313,29 @@ def test_stress_shock_weighted_sum():
     shocks = {a: 0.0 for a in ASSET_CLASSES}
     shocks["Global equities"] = -0.20
     assert apply_one_period_shock(VALID, shocks) == pytest.approx(-0.10)
+
+
+def test_compare_stress_scenarios_orders_results_and_estimates_dollar_values():
+    mild = {asset: 0.0 for asset in ASSET_CLASSES}
+    severe = {asset: 0.0 for asset in ASSET_CLASSES}
+    mild["Global equities"] = -0.10
+    severe["Global equities"] = -0.30
+
+    result = compare_stress_scenarios(
+        VALID,
+        {"Mild selloff": mild, "Severe selloff": severe},
+        portfolio_value=1_000_000,
+    )
+
+    assert result.index.tolist() == ["Mild selloff", "Severe selloff"]
+    assert result.loc["Mild selloff", "Portfolio impact"] == pytest.approx(-0.05)
+    assert result.loc["Severe selloff", "Estimated change"] == pytest.approx(-150_000)
+    assert result.loc["Severe selloff", "Value after shock"] == pytest.approx(850_000)
+
+
+def test_compare_stress_scenarios_rejects_empty_scenario_set():
+    with pytest.raises(ValueError, match="At least one named"):
+        compare_stress_scenarios(VALID, {})
 
 
 def test_stress_shock_rejects_loss_below_100_percent():
