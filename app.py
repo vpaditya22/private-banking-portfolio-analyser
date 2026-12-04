@@ -14,6 +14,7 @@ from src.portfolio import (
     DEFAULT_WEIGHTS,
     SAMPLE_ALLOCATIONS,
     apply_one_period_shock,
+    compare_stress_scenarios,
     performance_metrics,
     portfolio_returns,
     portfolio_contributions,
@@ -321,6 +322,51 @@ impact = apply_one_period_shock(weights, shocks)
 delta = starting_value * impact
 st.metric("Illustrative portfolio impact", f"{impact:.2%}", f"${delta:,.0f}")
 st.write(f"Illustrative value after this one-period shock: **${starting_value + delta:,.0f}**")
+
+st.subheader("Compare preset stress cases")
+st.caption("These simple one-period scenarios are illustrative assumptions. They do not model interactions, liquidity, or recovery paths.")
+preset_scenarios = {
+    "Equity selloff": {
+        "Global equities": -0.35,
+        "High-quality bonds": 0.05,
+        "Gold": 0.10,
+        "Cash": 0.00,
+    },
+    "Inflation shock": {
+        "Global equities": -0.15,
+        "High-quality bonds": -0.12,
+        "Gold": 0.18,
+        "Cash": -0.03,
+    },
+    "Rate shock": {
+        "Global equities": -0.12,
+        "High-quality bonds": -0.10,
+        "Gold": -0.05,
+        "Cash": 0.02,
+    },
+}
+preset_results = compare_stress_scenarios(weights, preset_scenarios, starting_value)
+preset_chart_data = preset_results.reset_index()
+st.plotly_chart(
+    px.bar(
+        preset_chart_data,
+        x="Estimated change",
+        y="Stress scenario",
+        orientation="h",
+        title="Estimated dollar impact by preset scenario",
+        labels={"Estimated change": "Estimated portfolio change ($)"},
+    ),
+    use_container_width=True,
+)
+st.dataframe(
+    preset_chart_data.style.format({
+        "Portfolio impact": "{:.2%}",
+        "Estimated change": "${:,.0f}",
+        "Value after shock": "${:,.0f}",
+    }),
+    hide_index=True,
+    use_container_width=True,
+)
 
 with st.expander("Methodology and limitations"):
     st.markdown("""
