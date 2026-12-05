@@ -518,6 +518,27 @@ def compare_stress_scenarios(
     return result
 
 
+def stress_path_analysis(
+    weights: dict[str, float],
+    shocks_by_period: list[dict[str, float]],
+    starting_value: float = 1.0,
+) -> pd.DataFrame:
+    """Compound an ordered sequence of asset shocks and track portfolio drawdown."""
+    if not isinstance(shocks_by_period, list) or not shocks_by_period:
+        raise ValueError("At least one period of stress shocks is required.")
+    returns = [apply_one_period_shock(weights, shocks) for shocks in shocks_by_period]
+    wealth = portfolio_wealth_path(pd.Series(returns), starting_value=starting_value)
+    drawdown = wealth / wealth.cummax() - 1
+    return pd.DataFrame(
+        {
+            "Period return": [np.nan, *returns],
+            "Portfolio value": wealth.to_numpy(dtype=float),
+            "Drawdown": drawdown.to_numpy(dtype=float),
+        },
+        index=pd.Index(range(len(wealth)), name="Period"),
+    )
+
+
 def allocation_summary(
     weights: dict[str, float],
     asset_returns: pd.DataFrame,

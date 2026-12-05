@@ -17,6 +17,7 @@ from src.portfolio import (
     portfolio_wealth_path,
     rolling_risk_metrics,
     synthetic_monthly_returns,
+    stress_path_analysis,
     validate_weights,
 )
 
@@ -336,6 +337,26 @@ def test_compare_stress_scenarios_orders_results_and_estimates_dollar_values():
 def test_compare_stress_scenarios_rejects_empty_scenario_set():
     with pytest.raises(ValueError, match="At least one named"):
         compare_stress_scenarios(VALID, {})
+
+
+def test_stress_path_analysis_compounds_periods_and_tracks_drawdown():
+    first = {asset: 0.0 for asset in ASSET_CLASSES}
+    second = {asset: 0.0 for asset in ASSET_CLASSES}
+    first["Global equities"] = -0.10
+    second["High-quality bonds"] = 0.10
+
+    result = stress_path_analysis(VALID, [first, second], starting_value=1_000)
+
+    assert result["Portfolio value"].iloc[0] == pytest.approx(1_000)
+    assert result["Portfolio value"].iloc[1] == pytest.approx(950)
+    assert result["Portfolio value"].iloc[2] == pytest.approx(978.5)
+    assert result["Drawdown"].iloc[1] == pytest.approx(-0.05)
+    assert result["Drawdown"].iloc[2] == pytest.approx(-0.0215)
+
+
+def test_stress_path_analysis_rejects_empty_paths():
+    with pytest.raises(ValueError, match="At least one period"):
+        stress_path_analysis(VALID, [])
 
 
 def test_stress_shock_rejects_loss_below_100_percent():
