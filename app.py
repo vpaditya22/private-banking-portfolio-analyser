@@ -22,6 +22,7 @@ from src.portfolio import (
     portfolio_wealth_path,
     rolling_risk_metrics,
     synthetic_monthly_returns,
+    stress_path_analysis,
 )
 
 st.set_page_config(page_title="Portfolio Risk & Allocation Analyser", page_icon="📊", layout="wide")
@@ -367,6 +368,64 @@ st.dataframe(
     hide_index=True,
     use_container_width=True,
 )
+
+st.subheader("Sequential drawdown path")
+st.caption("A five-period hypothetical path shows how repeated shocks compound over time. Period 0 is starting capital.")
+monthly_stress_path = [
+    {
+        "Global equities": -0.10,
+        "High-quality bonds": -0.02,
+        "Gold": 0.01,
+        "Cash": 0.00,
+    },
+    {
+        "Global equities": -0.08,
+        "High-quality bonds": 0.00,
+        "Gold": 0.02,
+        "Cash": 0.00,
+    },
+    {
+        "Global equities": -0.05,
+        "High-quality bonds": 0.01,
+        "Gold": 0.01,
+        "Cash": 0.00,
+    },
+    {
+        "Global equities": 0.04,
+        "High-quality bonds": 0.01,
+        "Gold": -0.01,
+        "Cash": 0.00,
+    },
+    {
+        "Global equities": 0.06,
+        "High-quality bonds": 0.01,
+        "Gold": -0.01,
+        "Cash": 0.00,
+    },
+]
+path_results = stress_path_analysis(weights, monthly_stress_path, starting_value)
+path_chart_data = path_results.reset_index()
+path_value_col, path_drawdown_col = st.columns(2)
+with path_value_col:
+    st.plotly_chart(
+        px.line(
+            path_chart_data,
+            x="Period",
+            y="Portfolio value",
+            markers=True,
+            title="Portfolio value through the stress path",
+        ),
+        use_container_width=True,
+    )
+with path_drawdown_col:
+    drawdown_path_chart = px.area(
+        path_chart_data,
+        x="Period",
+        y="Drawdown",
+        title="Drawdown from the path's previous high",
+    )
+    drawdown_path_chart.update_yaxes(tickformat=".0%")
+    st.plotly_chart(drawdown_path_chart, use_container_width=True)
 
 with st.expander("Methodology and limitations"):
     st.markdown("""
