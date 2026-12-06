@@ -186,7 +186,7 @@ st.caption(
     "Each point uses the latest 12 synthetic monthly observations. "
     "The first 11 months are omitted until a complete lookback window is available."
 )
-risk_volatility_col, risk_drawdown_col = st.columns(2)
+risk_volatility_col, risk_drawdown_col, risk_duration_col = st.columns(3)
 with risk_volatility_col:
     volatility_chart = px.line(
         rolling_risk_df,
@@ -207,6 +207,16 @@ with risk_drawdown_col:
     )
     drawdown_chart.update_yaxes(tickformat=".0%")
     st.plotly_chart(drawdown_chart, use_container_width=True)
+with risk_duration_col:
+    duration_chart = px.line(
+        rolling_risk_df,
+        x="Period",
+        y="Rolling maximum drawdown duration (periods)",
+        title="Rolling drawdown duration",
+        labels={"Rolling maximum drawdown duration (periods)": "Underwater months"},
+    )
+    duration_chart.update_yaxes(rangemode="tozero")
+    st.plotly_chart(duration_chart, use_container_width=True)
 
 
 risk_contributions = portfolio_risk_contributions(returns, weights)
