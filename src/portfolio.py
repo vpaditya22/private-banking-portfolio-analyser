@@ -284,9 +284,12 @@ def max_drawdown_duration(returns: pd.Series) -> int:
     if clean.empty:
         raise ValueError("At least one return observation is required.")
 
-    log_wealth = np.concatenate(
-        ([0.0], np.cumsum(np.log1p(clean.to_numpy(dtype=float))))
-    )
+    return _max_drawdown_duration_from_values(clean.to_numpy(dtype=float))
+
+
+def _max_drawdown_duration_from_values(values: np.ndarray) -> int:
+    """Calculate maximum underwater duration from a NumPy return window."""
+    log_wealth = np.concatenate(([0.0], np.cumsum(np.log1p(values))))
     high_water_marks = np.maximum.accumulate(log_wealth)
     tolerance = np.finfo(float).eps * np.maximum(1.0, np.abs(high_water_marks)) * 8
     underwater = log_wealth < high_water_marks - tolerance
@@ -298,7 +301,7 @@ def max_drawdown_duration(returns: pd.Series) -> int:
 
 
 def rolling_risk_metrics(returns: pd.Series, window: int = 12) -> pd.DataFrame:
-    """Calculate trailing annualized volatility and maximum drawdown.
+    """Calculate trailing annualized volatility, drawdown, and its duration.
 
     The first window - 1 rows contain NaN because a complete lookback
     period is not yet available. Drawdown includes the initial capital baseline
@@ -320,10 +323,15 @@ def rolling_risk_metrics(returns: pd.Series, window: int = 12) -> pd.DataFrame:
         _max_drawdown_from_values,
         raw=True,
     )
+    rolling_duration = clean.rolling(window=window, min_periods=window).apply(
+        _max_drawdown_duration_from_values,
+        raw=True,
+    )
     return pd.DataFrame(
         {
             "Rolling annualized volatility": rolling_volatility,
             "Rolling maximum drawdown": rolling_drawdown,
+            "Rolling maximum drawdown duration (periods)": rolling_duration,
         },
         index=clean.index,
     )

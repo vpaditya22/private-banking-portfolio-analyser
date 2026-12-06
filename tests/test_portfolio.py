@@ -237,12 +237,15 @@ def test_rolling_risk_metrics_preserve_index_and_wait_for_full_window():
     assert list(result.columns) == [
         "Rolling annualized volatility",
         "Rolling maximum drawdown",
+        "Rolling maximum drawdown duration (periods)",
     ]
     assert result.iloc[0].isna().all()
     expected_volatility = pd.Series([0.10, -0.20]).std(ddof=1) * (12 ** 0.5)
     assert result.iloc[1]["Rolling annualized volatility"] == pytest.approx(expected_volatility)
     assert result.iloc[1]["Rolling maximum drawdown"] == pytest.approx(-0.20)
     assert result.iloc[2]["Rolling maximum drawdown"] == pytest.approx(-0.20)
+    assert result.iloc[1]["Rolling maximum drawdown duration (periods)"] == 1
+    assert result.iloc[2]["Rolling maximum drawdown duration (periods)"] == 2
 
 
 def test_rolling_risk_metrics_returns_nan_when_history_is_shorter_than_window():
