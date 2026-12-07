@@ -374,6 +374,42 @@ def historical_tail_risk(
     }
 
 
+def tail_risk_sensitivity(
+    returns: pd.Series,
+    confidence_levels: tuple[float, ...] = (0.90, 0.95, 0.99),
+) -> pd.DataFrame:
+    """Compare empirical VaR and CVaR estimates across confidence levels."""
+    clean = _validate_periodic_returns(returns)
+    if clean.empty:
+        raise ValueError("At least one return observation is required.")
+    if not isinstance(confidence_levels, (tuple, list)) or not confidence_levels:
+        raise ValueError("Confidence levels must be a non-empty list or tuple.")
+    normalized_levels = []
+    for level in confidence_levels:
+        if isinstance(level, (bool, np.bool_)):
+            raise ValueError("Confidence levels must be finite and between 0 and 1.")
+        try:
+            confidence = float(level)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Confidence levels must be finite and between 0 and 1.") from exc
+        if not np.isfinite(confidence) or not 0 < confidence < 1:
+            raise ValueError("Confidence levels must be finite and between 0 and 1.")
+        if confidence in normalized_levels:
+            raise ValueError("Confidence levels must be unique.")
+        normalized_levels.append(confidence)
+
+    rows = []
+    for confidence in normalized_levels:
+        estimate = historical_tail_risk(clean, confidence)
+        rows.append({
+            "Confidence level": confidence,
+            "Historical VaR": estimate["Value at Risk"],
+            "Historical CVaR": estimate["Conditional Value at Risk"],
+            "Tail observations": estimate["Tail observations"],
+        })
+    return pd.DataFrame(rows).set_index("Confidence level")
+
+
 def downside_risk_metrics(
     returns: pd.Series,
     annual_target_return: float = 0.0,

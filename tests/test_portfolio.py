@@ -18,6 +18,7 @@ from src.portfolio import (
     rolling_risk_metrics,
     synthetic_monthly_returns,
     stress_path_analysis,
+    tail_risk_sensitivity,
     validate_weights,
 )
 
@@ -291,6 +292,22 @@ def test_historical_tail_risk_is_zero_when_sample_tail_has_no_losses():
 def test_historical_tail_risk_rejects_empty_returns():
     with pytest.raises(ValueError, match="At least one return observation"):
         historical_tail_risk(pd.Series(dtype=float))
+
+
+def test_tail_risk_sensitivity_returns_increasing_confidence_estimates():
+    returns = pd.Series([-0.18, -0.10, -0.04, 0.01, 0.03, 0.06, 0.09, 0.12])
+
+    result = tail_risk_sensitivity(returns, (0.80, 0.90, 0.95))
+
+    assert result.index.tolist() == [0.80, 0.90, 0.95]
+    assert result["Historical VaR"].is_monotonic_increasing
+    assert result["Historical CVaR"].is_monotonic_increasing
+
+
+@pytest.mark.parametrize("levels", [(), (0.95, 0.95), (0, 0.95), (True, 0.95)])
+def test_tail_risk_sensitivity_rejects_invalid_levels(levels):
+    with pytest.raises(ValueError, match="Confidence levels"):
+        tail_risk_sensitivity(pd.Series([-0.1, 0.02, 0.03]), levels)
 
 
 @pytest.mark.parametrize("confidence_level", [0, 1, -0.1, 1.1, float("nan"), float("inf")])
