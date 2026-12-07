@@ -23,6 +23,7 @@ from src.portfolio import (
     rolling_risk_metrics,
     synthetic_monthly_returns,
     stress_path_analysis,
+    tail_risk_sensitivity,
 )
 
 st.set_page_config(page_title="Portfolio Risk & Allocation Analyser", page_icon="📊", layout="wide")
@@ -89,6 +90,29 @@ tail_cols[1].metric(
     "Historical CVaR (95%)",
     f'{metrics["Historical CVaR (95%)"]:.2%}',
     help="Average positive loss among observations at or below the historical VaR return threshold.",
+)
+st.subheader("Tail-risk sensitivity")
+st.caption("Compare how the empirical loss estimate changes with the selected confidence level. These are sample-based estimates, not forecasts.")
+tail_sensitivity = tail_risk_sensitivity(port_returns).rename_axis("Confidence level").reset_index()
+tail_sensitivity_chart = px.line(
+    tail_sensitivity,
+    x="Confidence level",
+    y=["Historical VaR", "Historical CVaR"],
+    markers=True,
+    title="Historical loss estimates by confidence level",
+)
+tail_sensitivity_chart.update_xaxes(tickformat=".0%")
+tail_sensitivity_chart.update_yaxes(tickformat=".0%")
+st.plotly_chart(tail_sensitivity_chart, use_container_width=True)
+st.dataframe(
+    tail_sensitivity.style.format({
+        "Confidence level": "{:.0%}",
+        "Historical VaR": "{:.2%}",
+        "Historical CVaR": "{:.2%}",
+        "Tail observations": "{:.0f}",
+    }),
+    hide_index=True,
+    use_container_width=True,
 )
 
 st.subheader("Target-based downside risk")
