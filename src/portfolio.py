@@ -262,6 +262,33 @@ def portfolio_returns(asset_returns: pd.DataFrame, weights: dict[str, float]) ->
     return clean_asset_returns.mul(w, axis=1).sum(axis=1).rename("Portfolio return")
 
 
+def annual_return_summary(returns: pd.Series) -> pd.DataFrame:
+    """Compound dated periodic returns into calendar-year summaries."""
+    if not isinstance(returns, pd.Series) or not isinstance(returns.index, pd.DatetimeIndex):
+        raise ValueError("Returns must be a pandas Series with a DatetimeIndex.")
+    clean = _validate_periodic_returns(returns)
+    if clean.empty:
+        raise ValueError("At least one return observation is required.")
+    if clean.index.hasnans:
+        raise ValueError("Return dates must not be missing.")
+
+    rows = []
+    for year, values in clean.groupby(clean.index.year, sort=True):
+        numeric = values.to_numpy(dtype=float)
+        with np.errstate(over="ignore", invalid="ignore"):
+            annual_return = float(np.expm1(np.log1p(numeric).sum()))
+        if not np.isfinite(annual_return):
+            raise ValueError("Annual return calculation exceeds the numeric range.")
+        rows.append({
+            "Year": int(year),
+            "Annual return": annual_return,
+            "Best month": float(values.max()),
+            "Worst month": float(values.min()),
+            "Monthly observations": int(len(values)),
+        })
+    return pd.DataFrame(rows).set_index("Year")
+
+
 def _max_drawdown_from_values(values: np.ndarray) -> float:
     """Calculate drawdown from a NumPy array without compounding overflow."""
     log_wealth = np.cumsum(np.log1p(values))

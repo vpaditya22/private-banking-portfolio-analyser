@@ -5,6 +5,7 @@ import pytest
 from src.portfolio import (
     ASSET_CLASSES,
     allocation_concentration_metrics,
+    annual_return_summary,
     asset_return_correlation_matrix,
     apply_one_period_shock,
     compare_stress_scenarios,
@@ -438,6 +439,26 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_annual_return_summary_compounds_within_calendar_year():
+    returns = pd.Series(
+        [0.10, -0.10, 0.05],
+        index=pd.to_datetime(["2025-01-31", "2025-02-28", "2026-01-31"]),
+    )
+
+    result = annual_return_summary(returns)
+
+    assert result.index.tolist() == [2025, 2026]
+    assert result.loc[2025, "Annual return"] == pytest.approx(-0.01)
+    assert result.loc[2025, "Best month"] == pytest.approx(0.10)
+    assert result.loc[2025, "Worst month"] == pytest.approx(-0.10)
+    assert result.loc[2025, "Monthly observations"] == 2
+
+
+def test_annual_return_summary_requires_datetime_index():
+    with pytest.raises(ValueError, match="DatetimeIndex"):
+        annual_return_summary(pd.Series([0.01, 0.02]))
 
 
 def test_metrics_calculate_growth_in_log_space_for_large_valid_series():
