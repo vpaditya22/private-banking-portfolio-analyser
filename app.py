@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from src.portfolio import (
     ASSET_CLASSES,
     allocation_concentration_metrics,
+    annual_return_summary,
     asset_return_correlation_matrix,
     DEFAULT_WEIGHTS,
     SAMPLE_ALLOCATIONS,
@@ -340,6 +341,27 @@ st.dataframe(
     hide_index=True,
 )
 st.download_button("Download comparison CSV", comparison_df.to_csv(index=False).encode("utf-8"), "portfolio_comparison.csv", "text/csv")
+
+st.subheader("Calendar-year portfolio returns")
+annual_returns = annual_return_summary(port_returns)
+annual_return_chart = px.bar(
+    annual_returns.reset_index(),
+    x="Year",
+    y="Annual return",
+    title="Compounded return by calendar year",
+    labels={"Annual return": "Calendar-year return"},
+)
+annual_return_chart.update_yaxes(tickformat=".0%")
+st.plotly_chart(annual_return_chart, use_container_width=True)
+st.dataframe(
+    annual_returns.style.format({
+        "Annual return": "{:.2%}",
+        "Best month": "{:.2%}",
+        "Worst month": "{:.2%}",
+        "Monthly observations": "{:.0f}",
+    }),
+    use_container_width=True,
+)
 
 st.subheader("Hypothetical market stress test")
 st.write("Adjust one-period shocks for each asset class. These are user-entered scenarios, not forecasts.")
