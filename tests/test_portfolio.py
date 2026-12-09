@@ -9,6 +9,7 @@ from src.portfolio import (
     asset_return_correlation_matrix,
     apply_one_period_shock,
     compare_stress_scenarios,
+    drawdown_episode_summary,
     max_drawdown,
     max_drawdown_duration,
     historical_tail_risk,
@@ -198,6 +199,48 @@ def test_max_drawdown_duration_counts_periods_until_recovery():
 
 def test_max_drawdown_duration_treats_near_exact_recovery_as_recovered():
     assert max_drawdown_duration(pd.Series([-0.10, 1 / 9])) == 1
+
+
+def test_drawdown_episode_summary_reports_trough_recovery_and_duration():
+    dates = pd.date_range("2026-01-31", periods=4, freq="ME")
+    returns = pd.Series([0.10, -0.20, 0.15, 0.10], index=dates)
+
+    result = drawdown_episode_summary(returns)
+
+    assert len(result) == 1
+    assert result.loc[0, "Peak date"] == dates[0]
+    assert result.loc[0, "Trough date"] == dates[1]
+    assert result.loc[0, "Recovery date"] == dates[3]
+    assert result.loc[0, "Maximum drawdown"] == pytest.approx(-0.20)
+    assert result.loc[0, "Underwater periods"] == 2
+    assert result.loc[0, "Recovered"]
+
+
+def test_drawdown_episode_summary_marks_unrecovered_initial_loss():
+    dates = pd.date_range("2026-01-31", periods=2, freq="ME")
+
+    result = drawdown_episode_summary(pd.Series([-0.10, 0.05], index=dates))
+
+    assert pd.isna(result.loc[0, "Peak date"])
+    assert pd.isna(result.loc[0, "Recovery date"])
+    assert result.loc[0, "Underwater periods"] == 2
+    assert not result.loc[0, "Recovered"]
+
+
+def test_drawdown_episode_summary_returns_empty_when_no_drawdown_occurs():
+    dates = pd.date_range("2026-01-31", periods=3, freq="ME")
+
+    result = drawdown_episode_summary(pd.Series([0.01, 0.02, 0.03], index=dates))
+
+    assert result.empty
+    assert "Maximum drawdown" in result.columns
+
+
+def test_drawdown_episode_summary_requires_ordered_datetime_index():
+    dates = pd.to_datetime(["2026-02-28", "2026-01-31"])
+
+    with pytest.raises(ValueError, match="unique, and in increasing order"):
+        drawdown_episode_summary(pd.Series([-0.10, 0.05], index=dates))
 
 
 def test_max_drawdown_duration_rejects_empty_returns():

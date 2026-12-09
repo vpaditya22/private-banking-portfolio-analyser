@@ -314,6 +314,68 @@ def max_drawdown_duration(returns: pd.Series) -> int:
     return _max_drawdown_duration_from_values(clean.to_numpy(dtype=float))
 
 
+def drawdown_episode_summary(returns: pd.Series) -> pd.DataFrame:
+    """Describe each dated peak-to-recovery drawdown episode in a return series."""
+    if not isinstance(returns, pd.Series) or not isinstance(returns.index, pd.DatetimeIndex):
+        raise ValueError("Returns must be a pandas Series with a DatetimeIndex.")
+    if returns.index.hasnans or not returns.index.is_monotonic_increasing or returns.index.has_duplicates:
+        raise ValueError("Return dates must be present, unique, and in increasing order.")
+    clean = _validate_periodic_returns(returns)
+    if clean.empty:
+        raise ValueError("At least one return observation is required.")
+
+    log_wealth = np.concatenate(([0.0], np.cumsum(np.log1p(clean.to_numpy(dtype=float)))))
+    high_water = np.maximum.accumulate(log_wealth)
+    drawdown = np.expm1(log_wealth - high_water)
+    tolerance = np.finfo(float).eps * np.maximum(1.0, np.abs(high_water)) * 8
+    underwater = log_wealth < high_water - tolerance
+    rows = []
+    peak_position = 0
+    episode_peak = None
+    trough_position = None
+    worst_drawdown = 0.0
+
+    def add_episode(end_position: int, recovered: bool) -> None:
+        rows.append({
+            "Peak date": clean.index[peak_position - 1] if peak_position else pd.NaT,
+            "Trough date": clean.index[trough_position - 1],
+            "Recovery date": clean.index[end_position - 1] if recovered else pd.NaT,
+            "Maximum drawdown": worst_drawdown,
+            "Underwater periods": end_position - peak_position - int(recovered),
+            "Recovered": recovered,
+        })
+
+    for position in range(1, len(log_wealth)):
+        if underwater[position]:
+            if episode_peak is None:
+                episode_peak = peak_position
+                trough_position = position
+                worst_drawdown = float(drawdown[position])
+            elif drawdown[position] < worst_drawdown:
+                trough_position = position
+                worst_drawdown = float(drawdown[position])
+        elif episode_peak is not None:
+            add_episode(position, recovered=True)
+            episode_peak = None
+            trough_position = None
+            worst_drawdown = 0.0
+            peak_position = position
+        else:
+            peak_position = position
+
+    if episode_peak is not None:
+        add_episode(len(log_wealth) - 1, recovered=False)
+
+    return pd.DataFrame(rows, columns=[
+        "Peak date",
+        "Trough date",
+        "Recovery date",
+        "Maximum drawdown",
+        "Underwater periods",
+        "Recovered",
+    ])
+
+
 def _max_drawdown_duration_from_values(values: np.ndarray) -> int:
     """Calculate maximum underwater duration from a NumPy return window."""
     log_wealth = np.concatenate(([0.0], np.cumsum(np.log1p(values))))
