@@ -12,6 +12,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     annual_return_summary,
     asset_return_correlation_matrix,
+    drawdown_episode_summary,
     DEFAULT_WEIGHTS,
     SAMPLE_ALLOCATIONS,
     apply_one_period_shock,
@@ -362,6 +363,34 @@ st.dataframe(
     }),
     use_container_width=True,
 )
+
+st.subheader("Historical drawdown episodes")
+st.caption(
+    "Episodes track declines below a prior portfolio high. Underwater periods count only "
+    "observations below that high; an unrecovered episode has no recovery date."
+)
+drawdown_episodes = drawdown_episode_summary(port_returns)
+if drawdown_episodes.empty:
+    st.info("No drawdown episodes appear in this illustrative return series.")
+else:
+    episode_chart_data = drawdown_episodes.reset_index(drop=True)
+    episode_chart_data["Episode"] = [f"Episode {number}" for number in range(1, len(episode_chart_data) + 1)]
+    episode_chart = px.bar(
+        episode_chart_data,
+        x="Underwater periods",
+        y="Episode",
+        color="Recovered",
+        orientation="h",
+        hover_data=["Maximum drawdown", "Peak date", "Trough date", "Recovery date"],
+        title="Time spent below a prior portfolio high",
+        labels={"Underwater periods": "Underwater months"},
+    )
+    st.plotly_chart(episode_chart, use_container_width=True)
+    st.dataframe(
+        drawdown_episodes.style.format({"Maximum drawdown": "{:.2%}"}),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 st.subheader("Hypothetical market stress test")
 st.write("Adjust one-period shocks for each asset class. These are user-entered scenarios, not forecasts.")
