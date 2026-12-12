@@ -12,6 +12,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     annual_return_summary,
     asset_return_correlation_matrix,
+    benchmark_relative_metrics,
     drawdown_episode_summary,
     DEFAULT_WEIGHTS,
     SAMPLE_ALLOCATIONS,
@@ -363,6 +364,38 @@ st.dataframe(
     }),
     use_container_width=True,
 )
+
+st.subheader("Portfolio vs. illustrative equity benchmark")
+st.caption("The Global equities series is synthetic and serves only as an example benchmark.")
+benchmark_returns = returns["Global equities"]
+benchmark_metrics = benchmark_relative_metrics(port_returns, benchmark_returns)
+benchmark_col, tracking_col, information_col = st.columns(3)
+benchmark_col.metric(
+    "Annualized active return",
+    f"{benchmark_metrics['Annualized active return']:.2%}",
+)
+tracking_col.metric(
+    "Annualized tracking error",
+    f"{benchmark_metrics['Annualized tracking error']:.2%}",
+)
+information_col.metric(
+    "Information ratio",
+    f"{benchmark_metrics['Information ratio']:.2f}"
+    if np.isfinite(benchmark_metrics["Information ratio"])
+    else "Unavailable",
+)
+benchmark_growth = pd.DataFrame({
+    "Portfolio": portfolio_wealth_path(port_returns),
+    "Global equities benchmark": portfolio_wealth_path(benchmark_returns),
+}).rename_axis("Period").reset_index()
+benchmark_chart = px.line(
+    benchmark_growth,
+    x="Period",
+    y=["Portfolio", "Global equities benchmark"],
+    title="Growth of $1 across matching synthetic periods",
+    labels={"value": "Portfolio value ($)", "variable": "Series"},
+)
+st.plotly_chart(benchmark_chart, use_container_width=True)
 
 st.subheader("Historical drawdown episodes")
 st.caption(
