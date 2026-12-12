@@ -262,6 +262,49 @@ def portfolio_returns(asset_returns: pd.DataFrame, weights: dict[str, float]) ->
     return clean_asset_returns.mul(w, axis=1).sum(axis=1).rename("Portfolio return")
 
 
+def benchmark_relative_metrics(
+    portfolio_returns: pd.Series,
+    benchmark_returns: pd.Series,
+    periods_per_year: int = 12,
+) -> dict[str, float | int]:
+    """Compare dated portfolio and benchmark returns using active return statistics."""
+    for name, series in (("Portfolio", portfolio_returns), ("Benchmark", benchmark_returns)):
+        if not isinstance(series, pd.Series) or not isinstance(series.index, pd.DatetimeIndex):
+            raise ValueError(f"{name} returns must be a pandas Series with a DatetimeIndex.")
+        if series.index.hasnans or series.index.has_duplicates or not series.index.is_monotonic_increasing:
+            raise ValueError(f"{name} return dates must be present, unique, and increasing.")
+    if (
+        isinstance(periods_per_year, (bool, np.bool_))
+        or not isinstance(periods_per_year, (int, np.integer))
+        or periods_per_year < 1
+    ):
+        raise ValueError("Periods per year must be a positive integer.")
+
+    portfolio = _validate_periodic_returns(portfolio_returns).rename("portfolio")
+    benchmark = _validate_periodic_returns(benchmark_returns).rename("benchmark")
+    paired = pd.concat([portfolio, benchmark], axis=1, join="inner").dropna()
+    if len(paired) < 2:
+        raise ValueError("At least two matching dated return observations are required.")
+    active = paired["portfolio"] - paired["benchmark"]
+    active_return = float(active.mean() * periods_per_year)
+    tracking_error = float(active.std(ddof=1) * np.sqrt(periods_per_year))
+    information_ratio = active_return / tracking_error if tracking_error > 0 else float("nan")
+    with np.errstate(over="ignore", invalid="ignore"):
+        relative_growth = float(np.expm1(
+            np.log1p(paired["portfolio"].to_numpy(dtype=float)).sum()
+            - np.log1p(paired["benchmark"].to_numpy(dtype=float)).sum()
+        ))
+    if not np.isfinite(relative_growth):
+        raise ValueError("Cumulative relative return exceeds the numeric range.")
+    return {
+        "Annualized active return": active_return,
+        "Annualized tracking error": tracking_error,
+        "Information ratio": float(information_ratio),
+        "Cumulative relative return": relative_growth,
+        "Matching observations": int(len(paired)),
+    }
+
+
 def annual_return_summary(returns: pd.Series) -> pd.DataFrame:
     """Compound dated periodic returns into calendar-year summaries."""
     if not isinstance(returns, pd.Series) or not isinstance(returns.index, pd.DatetimeIndex):

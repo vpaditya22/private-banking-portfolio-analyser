@@ -7,6 +7,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     annual_return_summary,
     asset_return_correlation_matrix,
+    benchmark_relative_metrics,
     apply_one_period_shock,
     compare_stress_scenarios,
     drawdown_episode_summary,
@@ -482,6 +483,34 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_benchmark_relative_metrics_calculates_active_return_and_tracking_error():
+    dates = pd.date_range("2026-01-31", periods=2, freq="ME")
+    portfolio = pd.Series([0.03, 0.0], index=dates)
+    benchmark = pd.Series([0.01, 0.0], index=dates)
+
+    result = benchmark_relative_metrics(portfolio, benchmark)
+
+    assert result["Annualized active return"] == pytest.approx(0.12)
+    assert result["Annualized tracking error"] == pytest.approx(np.std([0.02, 0.0], ddof=1) * np.sqrt(12))
+    assert result["Cumulative relative return"] == pytest.approx(1.03 / 1.01 - 1)
+    assert result["Matching observations"] == 2
+
+
+def test_benchmark_relative_metrics_aligns_only_matching_dates():
+    portfolio = pd.Series([0.02, 0.01], index=pd.to_datetime(["2026-01-31", "2026-02-28"]))
+    benchmark = pd.Series([0.01, -0.01], index=pd.to_datetime(["2026-02-28", "2026-03-31"]))
+
+    with pytest.raises(ValueError, match="two matching dated"):
+        benchmark_relative_metrics(portfolio, benchmark)
+
+
+def test_benchmark_relative_metrics_requires_valid_frequency():
+    dates = pd.date_range("2026-01-31", periods=2, freq="ME")
+
+    with pytest.raises(ValueError, match="positive integer"):
+        benchmark_relative_metrics(pd.Series([0.01, 0.02], index=dates), pd.Series([0.0, 0.01], index=dates), 0)
 
 
 def test_annual_return_summary_compounds_within_calendar_year():
