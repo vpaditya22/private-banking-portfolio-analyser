@@ -18,6 +18,8 @@ A small **Python + Streamlit** portfolio-analysis application exploring how asse
 - User-entered one-period stress scenarios and downloadable CSV comparison.
 - Unit tests for core calculations and input validation.
 
+For a repeatable pre-demo review, use the [demo validation checklist](docs/DEMO_VALIDATION.md).
+
 ## Preview
 
 Run the app locally to explore the interactive dashboard. A live hosted demo is not configured yet.
