@@ -24,6 +24,7 @@ from src.portfolio import (
     portfolio_risk_contributions,
     portfolio_wealth_path,
     rolling_risk_metrics,
+    rolling_benchmark_metrics,
     synthetic_monthly_returns,
     stress_path_analysis,
     tail_risk_sensitivity,
@@ -396,6 +397,18 @@ benchmark_chart = px.line(
     labels={"value": "Portfolio value ($)", "variable": "Series"},
 )
 st.plotly_chart(benchmark_chart, use_container_width=True)
+rolling_benchmark = rolling_benchmark_metrics(port_returns, benchmark_returns, window=12)
+rolling_benchmark_chart_data = rolling_benchmark.rename_axis("Period").reset_index()
+st.plotly_chart(
+    px.line(
+        rolling_benchmark_chart_data,
+        x="Period",
+        y="Rolling beta",
+        title="Trailing 12-month portfolio beta to the equity benchmark",
+        labels={"Rolling beta": "Portfolio beta"},
+    ),
+    use_container_width=True,
+)
 
 st.subheader("Historical drawdown episodes")
 st.caption(
