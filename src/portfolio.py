@@ -305,6 +305,32 @@ def benchmark_relative_metrics(
     }
 
 
+def rolling_benchmark_metrics(
+    portfolio_returns: pd.Series,
+    benchmark_returns: pd.Series,
+    window: int = 12,
+) -> pd.DataFrame:
+    """Calculate trailing beta and correlation on aligned dated return windows."""
+    for name, series in (("Portfolio", portfolio_returns), ("Benchmark", benchmark_returns)):
+        if not isinstance(series, pd.Series) or not isinstance(series.index, pd.DatetimeIndex):
+            raise ValueError(f"{name} returns must be a pandas Series with a DatetimeIndex.")
+        if series.index.hasnans or series.index.has_duplicates or not series.index.is_monotonic_increasing:
+            raise ValueError(f"{name} return dates must be present, unique, and increasing.")
+    if isinstance(window, (bool, np.bool_)) or not isinstance(window, (int, np.integer)) or window < 2:
+        raise ValueError("Rolling window must be an integer of at least two periods.")
+    paired = pd.concat([
+        _validate_periodic_returns(portfolio_returns).rename("portfolio"),
+        _validate_periodic_returns(benchmark_returns).rename("benchmark"),
+    ], axis=1, join="inner").dropna()
+    if len(paired) < window:
+        raise ValueError("At least one full matching return window is required.")
+    covariance = paired["portfolio"].rolling(window, min_periods=window).cov(paired["benchmark"])
+    variance = paired["benchmark"].rolling(window, min_periods=window).var(ddof=1)
+    beta = covariance.div(variance.where(variance.gt(0)))
+    correlation = paired["portfolio"].rolling(window, min_periods=window).corr(paired["benchmark"])
+    return pd.DataFrame({"Rolling beta": beta, "Rolling correlation": correlation}, index=paired.index)
+
+
 def annual_return_summary(returns: pd.Series) -> pd.DataFrame:
     """Compound dated periodic returns into calendar-year summaries."""
     if not isinstance(returns, pd.Series) or not isinstance(returns.index, pd.DatetimeIndex):

@@ -8,6 +8,7 @@ from src.portfolio import (
     annual_return_summary,
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
+    rolling_benchmark_metrics,
     apply_one_period_shock,
     compare_stress_scenarios,
     drawdown_episode_summary,
@@ -483,6 +484,37 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_rolling_benchmark_metrics_recovers_stable_beta_and_correlation():
+    dates = pd.date_range("2026-01-31", periods=4, freq="ME")
+    benchmark = pd.Series([0.01, 0.03, -0.02, 0.04], index=dates)
+    portfolio = 2 * benchmark + 0.001
+
+    result = rolling_benchmark_metrics(portfolio, benchmark, window=3)
+
+    assert result.iloc[:2]["Rolling beta"].isna().all()
+    assert result.iloc[2:]["Rolling beta"].tolist() == pytest.approx([2, 2])
+    assert result.iloc[2:]["Rolling correlation"].tolist() == pytest.approx([1, 1])
+
+
+def test_rolling_benchmark_metrics_leaves_beta_undefined_for_flat_benchmark():
+    dates = pd.date_range("2026-01-31", periods=3, freq="ME")
+    result = rolling_benchmark_metrics(
+        pd.Series([0.01, 0.02, 0.01], index=dates),
+        pd.Series([0.01, 0.01, 0.01], index=dates),
+        window=2,
+    )
+
+    assert result["Rolling beta"].isna().all()
+
+
+def test_rolling_benchmark_metrics_requires_a_full_overlapping_window():
+    portfolio = pd.Series([0.01], index=pd.to_datetime(["2026-01-31"]))
+    benchmark = portfolio.copy()
+
+    with pytest.raises(ValueError, match="one full matching"):
+        rolling_benchmark_metrics(portfolio, benchmark, window=2)
 
 
 def test_benchmark_relative_metrics_calculates_active_return_and_tracking_error():
