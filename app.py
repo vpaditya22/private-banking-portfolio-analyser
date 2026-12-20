@@ -25,6 +25,7 @@ from src.portfolio import (
     portfolio_wealth_path,
     rolling_risk_metrics,
     rolling_benchmark_metrics,
+    rolling_sharpe_ratio,
     synthetic_monthly_returns,
     stress_path_analysis,
     tail_risk_sensitivity,
@@ -245,6 +246,17 @@ with risk_duration_col:
     )
     duration_chart.update_yaxes(rangemode="tozero")
     st.plotly_chart(duration_chart, use_container_width=True)
+
+st.subheader("Trailing 12-month risk-adjusted return")
+rolling_sharpe = rolling_sharpe_ratio(port_returns, window=12, annual_risk_free_rate=annual_rf)
+rolling_sharpe_df = rolling_sharpe.rename_axis("Period").reset_index()
+sharpe_chart = px.line(
+    rolling_sharpe_df,
+    x="Period",
+    y="Rolling Sharpe-style ratio",
+    title="Trailing Sharpe-style ratio",
+)
+st.plotly_chart(sharpe_chart, use_container_width=True)
 
 
 risk_contributions = portfolio_risk_contributions(returns, weights)
