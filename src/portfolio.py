@@ -331,6 +331,33 @@ def rolling_benchmark_metrics(
     return pd.DataFrame({"Rolling beta": beta, "Rolling correlation": correlation}, index=paired.index)
 
 
+def rolling_sharpe_ratio(
+    returns: pd.Series,
+    window: int = 12,
+    annual_risk_free_rate: float = 0.03,
+) -> pd.Series:
+    """Calculate a trailing annualized Sharpe-style ratio for complete windows."""
+    if isinstance(window, (bool, np.bool_)) or not isinstance(window, (int, np.integer)) or window < 2:
+        raise ValueError("Rolling window must be an integer of at least two periods.")
+    if isinstance(annual_risk_free_rate, (bool, np.bool_)):
+        raise ValueError("Annual risk-free rate must be finite and greater than -100%.")
+    try:
+        rate = float(annual_risk_free_rate)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Annual risk-free rate must be finite and greater than -100%.") from exc
+    if not np.isfinite(rate) or rate <= -1:
+        raise ValueError("Annual risk-free rate must be finite and greater than -100%.")
+    clean = _validate_periodic_returns(returns)
+    if clean.empty:
+        raise ValueError("At least one return observation is required.")
+    monthly_rf = (1 + rate) ** (1 / 12) - 1
+    excess = clean - monthly_rf
+    rolling_mean = excess.rolling(window, min_periods=window).mean()
+    rolling_volatility = clean.rolling(window, min_periods=window).std(ddof=1)
+    result = rolling_mean.div(rolling_volatility.where(rolling_volatility.gt(0))) * np.sqrt(12)
+    return result.rename("Rolling Sharpe-style ratio")
+
+
 def annual_return_summary(returns: pd.Series) -> pd.DataFrame:
     """Compound dated periodic returns into calendar-year summaries."""
     if not isinstance(returns, pd.Series) or not isinstance(returns.index, pd.DatetimeIndex):

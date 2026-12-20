@@ -9,6 +9,7 @@ from src.portfolio import (
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
     rolling_benchmark_metrics,
+    rolling_sharpe_ratio,
     apply_one_period_shock,
     compare_stress_scenarios,
     drawdown_episode_summary,
@@ -484,6 +485,27 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_rolling_sharpe_ratio_matches_complete_window_calculation():
+    returns = pd.Series([0.01, 0.02, -0.01])
+
+    result = rolling_sharpe_ratio(returns, window=3, annual_risk_free_rate=0)
+
+    expected = returns.mean() / returns.std(ddof=1) * np.sqrt(12)
+    assert result.iloc[:2].isna().all()
+    assert result.iloc[2] == pytest.approx(expected)
+
+
+def test_rolling_sharpe_ratio_is_undefined_for_zero_volatility():
+    result = rolling_sharpe_ratio(pd.Series([0.01] * 3), window=3)
+
+    assert np.isnan(result.iloc[-1])
+
+
+def test_rolling_sharpe_ratio_rejects_short_window():
+    with pytest.raises(ValueError, match="at least two periods"):
+        rolling_sharpe_ratio(pd.Series([0.01]), window=1)
 
 
 def test_rolling_benchmark_metrics_recovers_stable_beta_and_correlation():
