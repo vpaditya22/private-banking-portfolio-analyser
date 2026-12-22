@@ -14,6 +14,7 @@ from src.portfolio import (
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
     drawdown_episode_summary,
+    diversification_ratio,
     DEFAULT_WEIGHTS,
     SAMPLE_ALLOCATIONS,
     apply_one_period_shock,
@@ -337,11 +338,20 @@ st.subheader("Allocation comparison")
 comparison = []
 for name, allocation in SAMPLE_ALLOCATIONS.items():
     m = performance_metrics(portfolio_returns(returns, allocation), annual_rf, annual_target_return)
-    comparison.append({"Illustrative allocation": name, **m})
-comparison.append({"Illustrative allocation": "Your allocation", **metrics})
+    comparison.append({
+        "Illustrative allocation": name,
+        "Diversification ratio": diversification_ratio(returns, allocation),
+        **m,
+    })
+comparison.append({
+    "Illustrative allocation": "Your allocation",
+    "Diversification ratio": diversification_ratio(returns, weights),
+    **metrics,
+})
 comparison_df = pd.DataFrame(comparison)
 st.dataframe(
     comparison_df.style.format({
+        "Diversification ratio": "{:.2f}",
         "Annualized return": "{:.2%}",
         "Annualized volatility": "{:.2%}",
         "Maximum drawdown": "{:.2%}",
