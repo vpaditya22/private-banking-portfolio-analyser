@@ -869,6 +869,30 @@ def portfolio_risk_contributions(
     )
 
 
+def diversification_ratio(asset_returns: pd.DataFrame, weights: dict[str, float]) -> float:
+    """Compare weighted standalone volatility with total portfolio volatility."""
+    validate_weights(weights)
+    if not isinstance(asset_returns, pd.DataFrame):
+        raise ValueError("Asset returns must be provided as a pandas DataFrame.")
+    missing = set(ASSET_CLASSES) - set(asset_returns.columns)
+    if missing:
+        raise ValueError(f"Missing asset return columns: {', '.join(sorted(missing))}")
+    clean = _validate_periodic_returns(asset_returns[ASSET_CLASSES])
+    if len(clean) < 2:
+        raise ValueError("At least two return observations are required for diversification ratio.")
+    standalone = clean.std(ddof=1).reindex(ASSET_CLASSES).to_numpy(dtype=float)
+    weight_vector = np.array([float(weights[asset]) for asset in ASSET_CLASSES])
+    weighted_standalone = float(weight_vector @ standalone)
+    covariance = clean.cov().to_numpy(dtype=float)
+    portfolio_variance = float(weight_vector @ covariance @ weight_vector)
+    if not np.isfinite(portfolio_variance) or portfolio_variance <= 0:
+        raise ValueError("Portfolio volatility must be positive and finite for diversification ratio.")
+    ratio = weighted_standalone / np.sqrt(portfolio_variance)
+    if not np.isfinite(ratio):
+        raise ValueError("Diversification ratio calculation exceeds the numeric range.")
+    return float(ratio)
+
+
 def portfolio_wealth_path(returns: pd.Series, starting_value: float = 1.0) -> pd.Series:
     """Return starting capital followed by each period's compounded portfolio value.
 

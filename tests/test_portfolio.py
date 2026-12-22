@@ -13,6 +13,7 @@ from src.portfolio import (
     apply_one_period_shock,
     compare_stress_scenarios,
     drawdown_episode_summary,
+    diversification_ratio,
     max_drawdown,
     max_drawdown_duration,
     historical_tail_risk,
@@ -485,6 +486,34 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_diversification_ratio_is_one_for_identical_asset_returns():
+    source = pd.DataFrame({asset: [0.01, -0.02, 0.03] for asset in ASSET_CLASSES})
+
+    assert diversification_ratio(source, VALID) == pytest.approx(1.0)
+
+
+def test_diversification_ratio_increases_for_uncorrelated_equal_volatility_assets():
+    values = np.array([
+        [0.01, 0.00, 0.00, 0.00],
+        [-0.01, 0.00, 0.00, 0.00],
+        [0.00, 0.01, 0.00, 0.00],
+        [0.00, -0.01, 0.00, 0.00],
+        [0.00, 0.00, 0.01, 0.00],
+        [0.00, 0.00, -0.01, 0.00],
+        [0.00, 0.00, 0.00, 0.01],
+        [0.00, 0.00, 0.00, -0.01],
+    ])
+    source = pd.DataFrame(values, columns=ASSET_CLASSES)
+    equal = {asset: 0.25 for asset in ASSET_CLASSES}
+
+    assert diversification_ratio(source, equal) == pytest.approx(2.0)
+
+
+def test_diversification_ratio_requires_complete_return_data():
+    with pytest.raises(ValueError, match="Missing asset return columns"):
+        diversification_ratio(pd.DataFrame({"Gold": [0.01, 0.02]}), VALID)
 
 
 def test_rolling_sharpe_ratio_matches_complete_window_calculation():
