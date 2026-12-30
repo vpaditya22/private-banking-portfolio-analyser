@@ -12,6 +12,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     annual_return_summary,
     asset_return_correlation_matrix,
+    asset_tail_risk_summary,
     benchmark_relative_metrics,
     drawdown_episode_summary,
     diversification_ratio,
@@ -97,6 +98,18 @@ tail_cols[1].metric(
     f'{metrics["Historical CVaR (95%)"]:.2%}',
     help="Average positive loss among observations at or below the historical VaR return threshold.",
 )
+asset_tail = asset_tail_risk_summary(returns, confidence_level=0.95).reset_index()
+asset_tail_chart = px.bar(
+    asset_tail,
+    x="Conditional Value at Risk",
+    y="Asset class",
+    orientation="h",
+    hover_data=["Value at Risk", "Tail observations", "Sample observations"],
+    title="Historical CVaR by asset class",
+    labels={"Conditional Value at Risk": "Historical CVaR (95%)"},
+)
+asset_tail_chart.update_xaxes(tickformat=".0%")
+st.plotly_chart(asset_tail_chart, use_container_width=True)
 st.subheader("Tail-risk sensitivity")
 st.caption("Compare how the empirical loss estimate changes with the selected confidence level. These are sample-based estimates, not forecasts.")
 tail_sensitivity = tail_risk_sensitivity(port_returns).rename_axis("Confidence level").reset_index()
