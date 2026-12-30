@@ -559,6 +559,24 @@ def historical_tail_risk(
     }
 
 
+def asset_tail_risk_summary(
+    asset_returns: pd.DataFrame,
+    confidence_level: float = 0.95,
+) -> pd.DataFrame:
+    """Compare historical VaR and CVaR across the portfolio's asset classes."""
+    if not isinstance(asset_returns, pd.DataFrame):
+        raise ValueError("Asset returns must be provided as a pandas DataFrame.")
+    missing = set(ASSET_CLASSES) - set(asset_returns.columns)
+    if missing:
+        raise ValueError(f"Missing asset return columns: {', '.join(sorted(missing))}")
+    clean = _validate_periodic_returns(asset_returns[ASSET_CLASSES])
+    rows = []
+    for asset in ASSET_CLASSES:
+        estimate = historical_tail_risk(clean[asset], confidence_level)
+        rows.append({"Asset class": asset, **estimate})
+    return pd.DataFrame(rows).set_index("Asset class")
+
+
 def tail_risk_sensitivity(
     returns: pd.Series,
     confidence_levels: tuple[float, ...] = (0.90, 0.95, 0.99),

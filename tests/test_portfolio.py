@@ -6,6 +6,7 @@ from src.portfolio import (
     ASSET_CLASSES,
     allocation_concentration_metrics,
     annual_return_summary,
+    asset_tail_risk_summary,
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
     rolling_benchmark_metrics,
@@ -486,6 +487,26 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_asset_tail_risk_summary_reports_var_and_cvar_for_every_asset():
+    values = pd.DataFrame({
+        "Global equities": [-0.10, 0.02, -0.04, 0.01],
+        "High-quality bonds": [-0.01, 0.00, -0.02, 0.01],
+        "Gold": [-0.03, 0.01, -0.05, 0.02],
+        "Cash": [0.001, 0.001, 0.001, 0.001],
+    })
+
+    result = asset_tail_risk_summary(values, confidence_level=0.75)
+
+    assert result.index.tolist() == ASSET_CLASSES
+    assert (result["Conditional Value at Risk"] >= result["Value at Risk"]).all()
+    assert result.loc["Global equities", "Conditional Value at Risk"] > result.loc["Cash", "Conditional Value at Risk"]
+
+
+def test_asset_tail_risk_summary_rejects_missing_assets():
+    with pytest.raises(ValueError, match="Missing asset return columns"):
+        asset_tail_risk_summary(pd.DataFrame({"Gold": [0.01, 0.02]}))
 
 
 def test_diversification_ratio_is_one_for_identical_asset_returns():
