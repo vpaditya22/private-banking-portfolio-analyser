@@ -13,6 +13,7 @@ from src.portfolio import (
     annual_return_summary,
     asset_return_correlation_matrix,
     asset_tail_risk_summary,
+    asset_drawdown_summary,
     benchmark_relative_metrics,
     drawdown_episode_summary,
     diversification_ratio,
@@ -110,6 +111,18 @@ asset_tail_chart = px.bar(
 )
 asset_tail_chart.update_xaxes(tickformat=".0%")
 st.plotly_chart(asset_tail_chart, use_container_width=True)
+asset_drawdowns = asset_drawdown_summary(returns)
+drawdown_by_asset_chart = px.bar(
+    asset_drawdowns,
+    x="Maximum drawdown",
+    y="Asset class",
+    orientation="h",
+    hover_data=["Underwater months"],
+    title="Maximum historical drawdown by asset class",
+    labels={"Maximum drawdown": "Peak-to-trough loss"},
+)
+drawdown_by_asset_chart.update_xaxes(tickformat=".0%")
+st.plotly_chart(drawdown_by_asset_chart, use_container_width=True)
 st.subheader("Tail-risk sensitivity")
 st.caption("Compare how the empirical loss estimate changes with the selected confidence level. These are sample-based estimates, not forecasts.")
 tail_sensitivity = tail_risk_sensitivity(port_returns).rename_axis("Confidence level").reset_index()
