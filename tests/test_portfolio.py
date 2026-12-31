@@ -7,6 +7,7 @@ from src.portfolio import (
     allocation_concentration_metrics,
     annual_return_summary,
     asset_tail_risk_summary,
+    asset_drawdown_summary,
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
     rolling_benchmark_metrics,
@@ -487,6 +488,26 @@ def test_metrics_reject_missing_or_non_finite_returns(bad_returns):
 def test_metrics_compound_cumulative_return():
     metrics = performance_metrics(pd.Series([0.10, 0.10]), annual_risk_free_rate=0.0)
     assert metrics["Cumulative return"] == pytest.approx(0.21)
+
+
+def test_asset_drawdown_summary_ranks_asset_losses_and_durations():
+    values = pd.DataFrame({
+        "Global equities": [0.10, -0.20, 0.05, 0.10],
+        "High-quality bonds": [0.01, -0.02, 0.01, 0.02],
+        "Gold": [0.02, -0.10, 0.01, 0.01],
+        "Cash": [0.001, 0.001, 0.001, 0.001],
+    })
+
+    result = asset_drawdown_summary(values)
+
+    assert result.iloc[0]["Asset class"] == "Global equities"
+    assert result.iloc[0]["Maximum drawdown"] == pytest.approx(-0.20)
+    assert result.iloc[0]["Underwater months"] == 3
+
+
+def test_asset_drawdown_summary_rejects_missing_asset_columns():
+    with pytest.raises(ValueError, match="Missing asset return columns"):
+        asset_drawdown_summary(pd.DataFrame({"Cash": [0.01, 0.02]}))
 
 
 def test_asset_tail_risk_summary_reports_var_and_cvar_for_every_asset():

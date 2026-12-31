@@ -577,6 +577,29 @@ def asset_tail_risk_summary(
     return pd.DataFrame(rows).set_index("Asset class")
 
 
+def asset_drawdown_summary(asset_returns: pd.DataFrame) -> pd.DataFrame:
+    """Compare maximum historical drawdown and recovery duration by asset class."""
+    if not isinstance(asset_returns, pd.DataFrame):
+        raise ValueError("Asset returns must be provided as a pandas DataFrame.")
+    missing = set(ASSET_CLASSES) - set(asset_returns.columns)
+    if missing:
+        raise ValueError(f"Missing asset return columns: {', '.join(sorted(missing))}")
+    clean = _validate_periodic_returns(asset_returns[ASSET_CLASSES])
+    if clean.empty:
+        raise ValueError("At least one return observation is required for asset drawdowns.")
+    rows = []
+    for asset in ASSET_CLASSES:
+        returns = clean[asset]
+        rows.append({
+            "Asset class": asset,
+            "Maximum drawdown": max_drawdown(returns),
+            "Underwater months": max_drawdown_duration(returns),
+        })
+    return pd.DataFrame(rows).sort_values(
+        ["Maximum drawdown", "Asset class"]
+    ).reset_index(drop=True)
+
+
 def tail_risk_sensitivity(
     returns: pd.Series,
     confidence_levels: tuple[float, ...] = (0.90, 0.95, 0.99),
