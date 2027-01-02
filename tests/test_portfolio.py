@@ -8,6 +8,7 @@ from src.portfolio import (
     annual_return_summary,
     asset_tail_risk_summary,
     asset_drawdown_summary,
+    asset_downside_risk_summary,
     asset_return_correlation_matrix,
     benchmark_relative_metrics,
     rolling_benchmark_metrics,
@@ -508,6 +509,26 @@ def test_asset_drawdown_summary_ranks_asset_losses_and_durations():
 def test_asset_drawdown_summary_rejects_missing_asset_columns():
     with pytest.raises(ValueError, match="Missing asset return columns"):
         asset_drawdown_summary(pd.DataFrame({"Cash": [0.01, 0.02]}))
+
+
+def test_asset_downside_risk_summary_ranks_downside_and_reports_sortino():
+    values = pd.DataFrame({
+        "Global equities": [-0.10, 0.04, -0.05, 0.03],
+        "High-quality bonds": [-0.01, 0.02, -0.005, 0.01],
+        "Gold": [-0.03, 0.01, -0.02, 0.02],
+        "Cash": [0.002, 0.002, 0.002, 0.002],
+    })
+
+    result = asset_downside_risk_summary(values)
+
+    assert result.iloc[0]["Asset class"] == "Global equities"
+    assert result.iloc[0]["Annualized downside deviation"] > result.iloc[1]["Annualized downside deviation"]
+    assert np.isnan(result.loc[result["Asset class"].eq("Cash"), "Sortino ratio"]).all()
+
+
+def test_asset_downside_risk_summary_rejects_missing_asset_columns():
+    with pytest.raises(ValueError, match="Missing asset return columns"):
+        asset_downside_risk_summary(pd.DataFrame({"Cash": [0.01, 0.02]}))
 
 
 def test_asset_tail_risk_summary_reports_var_and_cvar_for_every_asset():

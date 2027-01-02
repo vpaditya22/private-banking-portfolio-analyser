@@ -600,6 +600,28 @@ def asset_drawdown_summary(asset_returns: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
 
+def asset_downside_risk_summary(
+    asset_returns: pd.DataFrame,
+    annual_target_return: float = 0.0,
+) -> pd.DataFrame:
+    """Compare annualized downside deviation and Sortino-style ratios by asset."""
+    if not isinstance(asset_returns, pd.DataFrame):
+        raise ValueError("Asset returns must be provided as a pandas DataFrame.")
+    missing = set(ASSET_CLASSES) - set(asset_returns.columns)
+    if missing:
+        raise ValueError(f"Missing asset return columns: {', '.join(sorted(missing))}")
+    clean = _validate_periodic_returns(asset_returns[ASSET_CLASSES])
+    if clean.empty:
+        raise ValueError("At least one return observation is required for asset downside risk.")
+    rows = []
+    for asset in ASSET_CLASSES:
+        metrics = downside_risk_metrics(clean[asset], annual_target_return)
+        rows.append({"Asset class": asset, **metrics})
+    return pd.DataFrame(rows).sort_values(
+        ["Annualized downside deviation", "Asset class"], ascending=[False, True]
+    ).reset_index(drop=True)
+
+
 def tail_risk_sensitivity(
     returns: pd.Series,
     confidence_levels: tuple[float, ...] = (0.90, 0.95, 0.99),
