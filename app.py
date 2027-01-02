@@ -14,6 +14,7 @@ from src.portfolio import (
     asset_return_correlation_matrix,
     asset_tail_risk_summary,
     asset_drawdown_summary,
+    asset_downside_risk_summary,
     benchmark_relative_metrics,
     drawdown_episode_summary,
     diversification_ratio,
@@ -123,6 +124,18 @@ drawdown_by_asset_chart = px.bar(
 )
 drawdown_by_asset_chart.update_xaxes(tickformat=".0%")
 st.plotly_chart(drawdown_by_asset_chart, use_container_width=True)
+asset_downside = asset_downside_risk_summary(returns)
+downside_by_asset_chart = px.bar(
+    asset_downside,
+    x="Annualized downside deviation",
+    y="Asset class",
+    orientation="h",
+    hover_data=["Sortino ratio"],
+    title="Annualized downside deviation by asset class",
+    labels={"Annualized downside deviation": "Downside deviation"},
+)
+downside_by_asset_chart.update_xaxes(tickformat=".0%")
+st.plotly_chart(downside_by_asset_chart, use_container_width=True)
 st.subheader("Tail-risk sensitivity")
 st.caption("Compare how the empirical loss estimate changes with the selected confidence level. These are sample-based estimates, not forecasts.")
 tail_sensitivity = tail_risk_sensitivity(port_returns).rename_axis("Confidence level").reset_index()
